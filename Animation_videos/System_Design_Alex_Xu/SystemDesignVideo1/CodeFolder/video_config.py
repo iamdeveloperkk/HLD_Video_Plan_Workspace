@@ -1,0 +1,12 @@
+"""Video-wide configuration for the System Design prototype fragments."""
+
+from _common.engine.canvas import Canvas
+
+VIDEO_NAME = "system_design_video_1"
+CANVAS = Canvas(width=1280, height=720, fps=30, duration=30.0)
+THEME = {
+    "background": (7, 16, 34),
+    "primary": (229, 242, 255),
+    "secondary": (135, 163, 194),
+    "accent": (69, 166, 247),
+}

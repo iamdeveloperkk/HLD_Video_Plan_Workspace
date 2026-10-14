@@ -9,6 +9,9 @@ ICON TILES:
 - blue_tile.png -> RDS
 - red_tile.png -> Attacker
 
+ACTOR ICON:
+- icons/attacker.png -> Hooded attacker / malicious actor
+
 The tiles are intentionally icon-free. Place the official AWS SVG / actor
 line icon centered on top of the tile.
 

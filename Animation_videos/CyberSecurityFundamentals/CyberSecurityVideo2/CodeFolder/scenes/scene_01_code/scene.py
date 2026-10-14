@@ -16,7 +16,7 @@ Design:
     Right HUD
 
 Scene-specific assets are STRICTLY loaded from:
-    CyberSecurityVideo2/AssetFolder/scene_01_reference_assets/
+    CyberSecurityVideo2/AssetFolder/scene_01_visual_assets/
 
 No common-asset fallback is permitted.
 """
@@ -24,11 +24,13 @@ No common-asset fallback is permitted.
 from __future__ import annotations
 
 import math
+import io
 import subprocess
 from pathlib import Path
 from typing import Optional
 
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
+import cairosvg
 
 import config
 
@@ -58,6 +60,14 @@ ASSET_ROOT = (
 # ============================================================================
 
 _IMAGE_CACHE: dict[str, Image.Image] = {}
+
+SHARED_ASSET_ROOT = (VIDEO_ROOT / "AssetFolder" / "icons" / "aws").resolve()
+ACTOR_ASSET_ROOT = (VIDEO_ROOT / "AssetFolder" / "icons" / "actors").resolve()
+SHARED_ICONS = {
+    "api": "api_gateway.svg",
+    "ecs": "ecs.svg",
+    "rds": "rds.svg",
+}
 
 
 def load_scene_asset(relative_path: str) -> Image.Image:
@@ -96,48 +106,66 @@ def validate_assets() -> None:
     """
 
     for logical_name, relative_path in config.ASSETS.items():
-        load_scene_asset(relative_path)
+        path = (ASSET_ROOT / relative_path).resolve()
+        path.relative_to(ASSET_ROOT)
+        if not path.is_file():
+            raise FileNotFoundError(f"Required Scene 01 asset is missing:\n{path}")
+        if path.suffix.lower() not in {".otf", ".ttf"}:
+            load_scene_asset(relative_path)
+
+    for relative_path in SHARED_ICONS.values():
+        path = (SHARED_ASSET_ROOT / relative_path).resolve()
+        path.relative_to(SHARED_ASSET_ROOT)
+        if not path.is_file():
+            raise FileNotFoundError(f"Required shared icon is missing:\n{path}")
+
+    actor_path = (ACTOR_ASSET_ROOT / "client.svg").resolve()
+    actor_path.relative_to(ACTOR_ASSET_ROOT)
+    if not actor_path.is_file():
+        raise FileNotFoundError(f"Required actor icon is missing:\n{actor_path}")
+
+
+def load_shared_icon(name: str) -> Image.Image:
+    path = (SHARED_ASSET_ROOT / SHARED_ICONS[name]).resolve()
+    path.relative_to(SHARED_ASSET_ROOT)
+    key = str(path)
+    if key not in _IMAGE_CACHE:
+        _IMAGE_CACHE[key] = Image.open(
+            io.BytesIO(cairosvg.svg2png(url=str(path)))
+        ).convert("RGBA")
+    return _IMAGE_CACHE[key].copy()
+
+
+def load_actor_icon(name: str = "client") -> Image.Image:
+    path = (ACTOR_ASSET_ROOT / f"{name}.svg").resolve()
+    path.relative_to(ACTOR_ASSET_ROOT)
+    key = str(path)
+    if key not in _IMAGE_CACHE:
+        _IMAGE_CACHE[key] = Image.open(
+            io.BytesIO(cairosvg.svg2png(url=str(path)))
+        ).convert("RGBA")
+    return _IMAGE_CACHE[key].copy()
 
 
 # ============================================================================
 # Fonts
 # ============================================================================
 
-def load_font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
-    candidates = []
-
-    if bold:
-        candidates.extend([
-            "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
-            "/System/Library/Fonts/Supplemental/Helvetica Bold.ttf",
-        ])
-    else:
-        candidates.extend([
-            "/System/Library/Fonts/Supplemental/Arial.ttf",
-            "/System/Library/Fonts/Supplemental/Helvetica.ttf",
-        ])
-
-    candidates.extend([
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-        if bold
-        else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-    ])
-
-    for candidate in candidates:
-        path = Path(candidate)
-        if path.exists():
-            return ImageFont.truetype(str(path), size)
-
-    return ImageFont.load_default()
+def load_font(size: int, weight: str = "regular") -> ImageFont.FreeTypeFont:
+    font_name = f"font_{weight}"
+    return ImageFont.truetype(
+        str((ASSET_ROOT / config.ASSETS[font_name]).resolve()),
+        size,
+    )
 
 
-FONT_SMALL = load_font(16)
-FONT_BODY = load_font(20)
-FONT_BODY_BOLD = load_font(20, True)
-FONT_LABEL = load_font(15, True)
-FONT_TITLE = load_font(26, True)
-FONT_SQL = load_font(18)
-FONT_SQL_BOLD = load_font(18, True)
+FONT_SMALL = load_font(16, "medium")
+FONT_BODY = load_font(20, "regular")
+FONT_BODY_BOLD = load_font(20, "semibold")
+FONT_LABEL = load_font(15, "semibold")
+FONT_TITLE = load_font(26, "bold")
+FONT_SQL = load_font(18, "medium")
+FONT_SQL_BOLD = load_font(18, "semibold")
 
 
 # ============================================================================
@@ -248,23 +276,26 @@ def lerp_point(
 # ============================================================================
 
 def draw_background(frame: Image.Image) -> None:
-    pixels = frame.load()
+    background = load_scene_asset(config.ASSETS["background"])
+    background = background.resize((config.WIDTH, config.HEIGHT), Image.Resampling.LANCZOS)
+    frame.alpha_composite(background)
 
-    for y in range(config.HEIGHT):
-        ratio = y / max(1, config.HEIGHT - 1)
-
-        color = tuple(
-            int(
-                config.BACKGROUND_TOP[i]
-                * (1.0 - ratio)
-                + config.BACKGROUND_BOTTOM[i]
-                * ratio
-            )
-            for i in range(3)
+    atmosphere = Image.new("RGBA", (config.WIDTH, config.HEIGHT), (0, 0, 0, 0))
+    atmosphere_draw = ImageDraw.Draw(atmosphere, "RGBA")
+    for center, color, radius, alpha in (
+        ((160, 330), config.CYAN, 270, 118),
+        ((430, 300), config.PURPLE, 250, 102),
+        ((650, 315), config.ORANGE, 270, 104),
+        ((820, 325), config.BLUE, 260, 112),
+        ((640, 560), config.RED, 300, 56),
+    ):
+        x, y = center
+        atmosphere_draw.ellipse(
+            (x - radius, y - radius, x + radius, y + radius),
+            fill=(*color, alpha),
         )
-
-        for x in range(config.WIDTH):
-            pixels[x, y] = (*color, 255)
+    atmosphere = atmosphere.filter(ImageFilter.GaussianBlur(105))
+    frame.alpha_composite(atmosphere)
 
     draw = ImageDraw.Draw(frame, "RGBA")
 
@@ -275,14 +306,14 @@ def draw_background(frame: Image.Image) -> None:
     for x in range(left, right, grid_step):
         draw.line(
             (x, top, x, bottom),
-            fill=(*config.GRID, 55),
+            fill=(*config.GRID, 9),
             width=1,
         )
 
     for y in range(top, bottom, grid_step):
         draw.line(
             (left, y, right, y),
-            fill=(*config.GRID, 45),
+            fill=(*config.GRID, 7),
             width=1,
         )
 
@@ -447,28 +478,18 @@ def draw_network_arrow(
     alpha: int = 190,
 ) -> None:
 
-    draw = ImageDraw.Draw(frame, "RGBA")
-
     a = node_center(source)
     b = node_center(target)
-
-    draw.line(
-        (a[0], a[1], b[0], b[1]),
-        fill=(*color, alpha),
-        width=3,
-    )
-
-    direction = (
-        b[0] - a[0],
-        b[1] - a[1],
-    )
-
-    draw_arrow_head(
+    asset_name = "red_arrow" if color == config.RED else "orange_arrow" if color == config.ORANGE else "blue_arrow" if color == config.BLUE else "cyan_arrow"
+    arrow = load_scene_asset(config.ASSETS[asset_name])
+    midpoint = lerp_point(a, b, 0.5)
+    paste_center(
         frame,
-        b,
-        direction,
-        color,
-        alpha,
+        arrow,
+        midpoint,
+        int(abs(b[0] - a[0]) * 0.8),
+        42,
+        opacity=alpha / 255.0,
     )
 
 
@@ -502,18 +523,17 @@ def draw_active_ring(
     node_scale: float = 1.0,
 ) -> None:
 
-    image_name = (
-        "blue_ring"
-        if node == "rds"
-        else "orange_ring"
-    )
+    if node == "api" or node == "client":
+        return
+
+    image_name = "blue_ring" if node == "rds" else "red_ring" if color == config.RED else "orange_ring"
 
     image = load_scene_asset(config.ASSETS[image_name])
 
     cx, cy = node_center(node)
     node_config = config.NODES[node]
     rendered_icon = fit_asset(
-        load_scene_asset(config.ASSETS[node]),
+        load_scene_asset(config.ASSETS[f"{node}_tile"]),
         max(1, int(node_config["width"] * node_scale)),
         max(1, int(node_config["height"] * node_scale)),
     )
@@ -620,9 +640,8 @@ def draw_architecture(
                 node_scale=scale,
             )
 
-        image = load_scene_asset(
-            config.ASSETS[name]
-        )
+        image = load_scene_asset(config.ASSETS[f"{name}_tile"])
+        icon = load_actor_icon() if name == "client" else load_shared_icon(name)
 
         n = config.NODES[name]
 
@@ -636,13 +655,36 @@ def draw_architecture(
             scale=scale,
         )
 
+        paste_center(
+            frame,
+            icon,
+            node_center(name),
+            int(n["width"] * 0.52),
+            int(n["height"] * 0.52),
+            opacity=opacity,
+            scale=scale,
+        )
+
         draw = ImageDraw.Draw(frame, "RGBA")
 
         label = config.NODE_LABELS[name]
 
+        label_progress = 1.0
+        if reveal_progress is not None:
+            label_progress = clamp(
+                (reveal_progress - node_index * 0.22) / 0.32,
+                0.0,
+                1.0,
+            )
+            label_progress = smoothstep(label_progress)
+
+        visible_label = label[:int(len(label) * label_progress)]
+        if not visible_label:
+            continue
+
         bbox = draw.textbbox(
             (0, 0),
-            label,
+            visible_label,
             font=FONT_LABEL,
         )
 
@@ -653,9 +695,9 @@ def draw_architecture(
                 node_center(name)[0] - label_w / 2,
                 n["y"] + n["height"] + 10,
             ),
-            label,
+            visible_label,
             fill=(
-                *config.WHITE,
+                *color,
                 int(255 * opacity),
             ),
             font=FONT_LABEL,
@@ -681,52 +723,14 @@ def draw_particle_between(
 
     point = lerp_point(a, b, progress)
 
-    color = config.RED if malicious else config.CYAN
-
-    draw_glow(
-        frame,
-        point,
-        50,
-        color,
-        120,
-    )
-
-    draw = ImageDraw.Draw(frame, "RGBA")
-
-    draw.ellipse(
-        (
-            point[0] - 7,
-            point[1] - 7,
-            point[0] + 7,
-            point[1] + 7,
-        ),
-        fill=(*color, 255),
-    )
-
-    for i in range(1, 6):
-        trail_progress = clamp(
-            progress - i * 0.025,
-            0.0,
-            1.0,
-        )
-
-        trail = lerp_point(
-            a,
-            b,
-            trail_progress,
-        )
-
-        radius = max(2, 7 - i)
-
-        draw.ellipse(
-            (
-                trail[0] - radius,
-                trail[1] - radius,
-                trail[0] + radius,
-                trail[1] + radius,
-            ),
-            fill=(*color, max(20, 120 - i * 18)),
-        )
+    if malicious:
+        asset_name = "red_attack"
+    elif source == "ecs" and target == "rds":
+        asset_name = "cyan_sql"
+    else:
+        asset_name = "cyan_request"
+    particle = load_scene_asset(config.ASSETS[asset_name])
+    paste_center(frame, particle, point, 54, 54)
 
 
 # ============================================================================
@@ -851,13 +855,34 @@ def draw_wrapped_text(
 ) -> int:
     """Draw wrapped text inside a hard rectangular content boundary."""
     x1, y1, x2, y2 = box
-    lines = wrap_text_to_width(text, text_font, max(1, x2 - x1))
+    available_width = max(1, x2 - x1)
+    available_height = max(1, y2 - y1)
+    fitted_font = text_font
+    lines = wrap_text_to_width(text, fitted_font, available_width)
+
+    while len(lines) > 0:
+        bbox = fitted_font.getbbox("Ag")
+        line_height = bbox[3] - bbox[1] + line_gap
+        if len(lines) * line_height <= available_height or getattr(fitted_font, "size", 0) <= 10:
+            break
+        fitted_font = fitted_font.font_variant(
+            size=max(10, int(fitted_font.size * 0.9))
+        )
+        lines = wrap_text_to_width(text, fitted_font, available_width)
+
     draw = ImageDraw.Draw(target, "RGBA")
-    line_height = text_font.getbbox("Ag")[3] - text_font.getbbox("Ag")[1] + line_gap
-    visible_lines = max(0, (y2 - y1 + line_gap) // line_height)
+    bbox = fitted_font.getbbox("Ag")
+    line_height = bbox[3] - bbox[1] + line_gap
+    visible_lines = max(0, available_height // line_height)
 
     for index, line in enumerate(lines[:visible_lines]):
-        draw.text((x1, y1 + index * line_height), line, font=text_font, fill=fill)
+        draw.text(
+            (x1, y1 + index * line_height),
+            line,
+            font=fitted_font,
+            fill=fill,
+            anchor="lt",
+        )
 
     return min(len(lines), visible_lines) * line_height
 
@@ -932,63 +957,70 @@ def draw_glass_popup(
         (0, 0, 0, 0),
     )
 
+    panel_name = {
+        "api": "purple_panel",
+        "ecs": "orange_panel",
+        "rds": "blue_panel",
+    }[node]
+    panel = fit_asset(
+        load_scene_asset(config.ASSETS[panel_name]),
+        popup.width,
+        popup.height,
+    )
+    panel.putalpha(
+        panel.getchannel("A").point(
+            lambda value: int(value * alpha_factor)
+        )
+    )
+    popup.alpha_composite(
+        panel,
+        ((popup.width - panel.width) // 2, (popup.height - panel.height) // 2),
+    )
+
     popup_draw = ImageDraw.Draw(
         popup,
         "RGBA",
     )
 
-    popup_draw.rounded_rectangle(
-        (
-            1,
-            1,
-            popup.width - 2,
-            popup.height - 2,
-        ),
-        radius=18,
-        fill=(*config.PANEL_FILL[:3], int(225 * alpha_factor)),
-        outline=(*color, int(170 * alpha_factor)),
-        width=2,
-    )
-
-    # Header accent.
-    popup_draw.rounded_rectangle(
-        (
-            0,
-            0,
-            popup.width,
-            7,
-        ),
-        radius=4,
-        fill=(*color, int(210 * alpha_factor)),
-    )
-
+    panel_left = (popup.width - panel.width) // 2
+    panel_top = (popup.height - panel.height) // 2
     padding_x = 28
-    content_left = padding_x
-    content_right = popup.width - padding_x
-    title_box = (content_left, 22, content_right, 54)
+    content_left = panel_left + padding_x
+    content_right = panel_left + panel.width - padding_x
+    title_box = (
+        content_left,
+        panel_top + 22,
+        content_right,
+        panel_top + 54,
+    )
     draw_wrapped_text(
         popup,
         title,
         title_box,
         FONT_BODY_BOLD,
-        (*config.WHITE, int(255 * alpha_factor)),
+        (*color, int(255 * alpha_factor)),
         line_gap=2,
     )
 
     popup_draw.line(
-        (content_left, 62, content_right, 62),
+        (content_left, panel_top + 62, content_right, panel_top + 62),
         fill=(*color, int(150 * alpha_factor)),
         width=1,
     )
 
     body_text = "\n".join(lines)
-    body_box = (content_left, 78, content_right, popup.height - 20)
+    body_box = (
+        content_left,
+        panel_top + 78,
+        content_right,
+        panel_top + panel.height - 20,
+    )
     draw_wrapped_text(
         popup,
         body_text,
         body_box,
         FONT_BODY,
-        (*config.MUTED, int(235 * alpha_factor)),
+        (*config.WHITE, int(245 * alpha_factor)),
         line_gap=7,
     )
 
@@ -1315,9 +1347,8 @@ def draw_attacker(
         "attack_request",
     )
 
-    image = load_scene_asset(
-        config.ASSETS["attacker"]
-    )
+    image = load_scene_asset(config.ASSETS["attacker_tile"])
+    icon = load_scene_asset(config.ASSETS["attacker_icon"])
 
     start = (
         95,
@@ -1352,6 +1383,13 @@ def draw_attacker(
         opacity=1.0,
         scale=1.0,
     )
+    paste_center(
+        frame,
+        icon,
+        point,
+        58,
+        58,
+    )
 
 
 # ============================================================================
@@ -1373,15 +1411,15 @@ def draw_right_panel(
     draw.rounded_rectangle(
         (x1, y1, x2, y2),
         radius=20,
-        fill=(*config.PANEL_FILL[:3], 205),
-        outline=(*config.PANEL_BORDER[:3], 150),
+        fill=(*config.PANEL_FILL[:3], 150),
+        outline=(*config.PANEL_BORDER[:3], 220),
         width=2,
     )
 
     draw.text(
         (x1 + 20, y1 + 20),
         config.TITLE,
-        fill=(*config.WHITE, 255),
+        fill=(*config.CYAN, 255),
         font=FONT_TITLE,
     )
 
@@ -1390,7 +1428,7 @@ def draw_right_panel(
         config.SUBTITLE,
         (x1 + 20, y1 + 58, x2 - 20, y1 + 104),
         FONT_SMALL,
-        (*config.MUTED, 230),
+        (*config.WHITE, 245),
         line_gap=2,
     )
 
@@ -1442,7 +1480,7 @@ def draw_right_panel(
         draw.text(
             (x1 + 20, y),
             line,
-            fill=(*config.MUTED, 235),
+            fill=(*config.WHITE, 245),
             font=FONT_BODY,
         )
         y += 31
@@ -1741,14 +1779,14 @@ def draw_header(frame: Image.Image) -> None:
     draw.text(
         (45, 48),
         config.TITLE,
-        fill=(*config.WHITE, 255),
+        fill=(*config.CYAN, 255),
         font=FONT_TITLE,
     )
 
     draw.text(
         (45, 78),
         config.SUBTITLE,
-        fill=(*config.MUTED, 220),
+        fill=(*config.WHITE, 235),
         font=FONT_SMALL,
     )
 
@@ -1843,6 +1881,11 @@ def render_scene(output) -> None:
 
             frame = make_frame(t)
 
+            frame = frame.resize(
+                (config.OUTPUT_WIDTH, config.OUTPUT_HEIGHT),
+                Image.Resampling.LANCZOS,
+            )
+
             frame.save(
                 temp_dir / f"frame_{frame_index:05d}.png",
                 "PNG",
@@ -1857,6 +1900,10 @@ def render_scene(output) -> None:
             str(temp_dir / "frame_%05d.png"),
             "-c:v",
             "libx264",
+            "-preset",
+            "slow",
+            "-crf",
+            "18",
             "-pix_fmt",
             "yuv420p",
             "-movflags",

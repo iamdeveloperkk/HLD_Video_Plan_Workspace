@@ -3,6 +3,9 @@
   "canvas": "1280x720",
   "font": "Inter",
   "folders": {
+    "icons": [
+      "attacker.png"
+    ],
     "icon_tiles": [
       "blue_tile.png",
       "cyan_tile.png",

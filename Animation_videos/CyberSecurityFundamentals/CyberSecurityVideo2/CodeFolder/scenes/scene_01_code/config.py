@@ -12,17 +12,19 @@ Single source of truth for:
 - scene-local assets
 """
 
-from pathlib import Path
-
-
 # ---------------------------------------------------------------------------
 # Canvas
 # ---------------------------------------------------------------------------
 
 WIDTH = 1280
 HEIGHT = 720
-FPS = 30
+FPS = 60
 DURATION = 16.0
+
+# Export resolution. Scene coordinates remain on the logical 1280x720 canvas
+# so the established composition does not shift when delivery quality changes.
+OUTPUT_WIDTH = 1920
+OUTPUT_HEIGHT = 1080
 
 
 # ---------------------------------------------------------------------------
@@ -123,21 +125,21 @@ POPUPS = {
 BACKGROUND_TOP = (5, 12, 28)
 BACKGROUND_BOTTOM = (8, 20, 42)
 
-WHITE = (235, 245, 255)
-MUTED = (130, 157, 188)
-DIM = (65, 84, 112)
+WHITE = (250, 253, 255)
+MUTED = (190, 211, 232)
+DIM = (91, 116, 151)
 
-CYAN = (54, 210, 255)
-PURPLE = (170, 105, 255)
-ORANGE = (255, 160, 65)
-BLUE = (80, 150, 255)
-RED = (255, 75, 90)
-GREEN = (70, 225, 145)
+CYAN = (56, 226, 255)
+PURPLE = (190, 112, 255)
+ORANGE = (255, 178, 66)
+BLUE = (82, 164, 255)
+RED = (255, 82, 102)
+GREEN = (82, 238, 158)
 
-PANEL_FILL = (10, 24, 48, 215)
-PANEL_BORDER = (65, 105, 150, 150)
+PANEL_FILL = (5, 16, 38, 132)
+PANEL_BORDER = (103, 210, 255, 235)
 
-GRID = (32, 57, 88)
+GRID = (48, 91, 137)
 
 
 # ---------------------------------------------------------------------------
@@ -227,29 +229,36 @@ DISCUSSION = {
 # Scene-local assets
 # ---------------------------------------------------------------------------
 
-ASSET_ROOT_NAME = "scene_01_reference_assets"
+ASSET_ROOT_NAME = "scene_01_visual_assets"
 
 ASSETS = {
-    "client": "icons/client.png",
-    "api": "icons/api_gateway.png",
-    "ecs": "icons/ecs.png",
-    "rds": "icons/rds.png",
-    "attacker": "icons/attacker.png",
-
-    "blue_panel": "panels/blue_panel.png",
-    "orange_panel": "panels/orange_large_panel.png",
-    "purple_panel": "panels/purple_panel.png",
-    "red_panel": "panels/red_panel.png",
-
-    "cyan_particle": "particles/cyan_particle.png",
-    "red_particle": "particles/red_particle.png",
-
-    "blue_ring": "rings/blue_ring.png",
-    "orange_ring": "rings/orange_ring.png",
-
-    "cyan_arrow": "arrows/cyan_arrow.png",
-    "orange_arrow": "arrows/orange_arrow.png",
-    "red_arrow": "arrows/red_arrow.png",
+    "background": "background/matched_cinematic_background.png",
+    "client_tile": "icon_tiles/cyan_tile.png",
+    "api_tile": "icon_tiles/purple_tile.png",
+    "ecs_tile": "icon_tiles/orange_tile.png",
+    "rds_tile": "icon_tiles/blue_tile.png",
+    "attacker_tile": "icon_tiles/red_tile.png",
+    "attacker_icon": "icons/attacker.png",
+    "cyan_request": "particles/cyan_request.png",
+    "cyan_sql": "particles/cyan_sql.png",
+    "red_attack": "particles/red_attack.png",
+    "red_impact": "particles/red_impact.png",
+    "blue_ring": "rings/blue_active_ring.png",
+    "orange_ring": "rings/orange_active_ring.png",
+    "red_ring": "rings/red_active_ring.png",
+    "cyan_arrow": "arrows/cyan_flow_arrow.png",
+    "blue_arrow": "arrows/blue_flow_arrow.png",
+    "orange_arrow": "arrows/orange_flow_arrow.png",
+    "red_arrow": "arrows/red_flow_arrow.png",
+    "blue_panel": "panels/blue_popup.png",
+    "green_panel": "panels/green_popup.png",
+    "orange_panel": "panels/orange_popup.png",
+    "purple_panel": "panels/purple_popup.png",
+    "red_panel": "panels/red_popup.png",
+    "font_regular": "font/Inter-Regular.otf",
+    "font_medium": "font/Inter-Medium.otf",
+    "font_semibold": "font/Inter-SemiBold.otf",
+    "font_bold": "font/Inter-Bold.otf",
 }
 
 
