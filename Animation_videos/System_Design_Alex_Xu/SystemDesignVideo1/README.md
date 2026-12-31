@@ -35,6 +35,7 @@
 - [Script](SCRIPT.md)
 - [Storyboard](STORYBOARD.md)
 - [Visuals](VISUALS.md)
+- [Fragment asset prompts](ASSET_PROMPTS.md)
 - [Publishing](PUBLISHING.md)
 - [Analytics](ANALYTICS.md)
 
@@ -47,7 +48,7 @@
 
 ## Animation prototype
 
-Three draft 30-second fragments are available under `CodeFolder/scenes/fragment_nn_code/`. See [CodeFolder/README.md](CodeFolder/README.md) for the scene mapping and render commands. These prototypes do not change the blueprint approval or script status.
+Four draft 30-second fragment renders are available under `OutputFolder/fragment_nn_output/`. Fragments 1–3 are visual prototypes; Fragment 4 is an exploratory partitioning prototype awaiting mapping to the approved 18-fragment outline. See [CodeFolder/README.md](CodeFolder/README.md) for scene mapping and render commands. These prototypes do not change the blueprint approval or script status.
 
 ## External asset references
 

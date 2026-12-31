@@ -70,3 +70,19 @@ VideoName/
 
 Import the reusable engine from `Animation_videos/_common`; do not copy it into a video.
 
+## Asset discovery and preflight
+
+Declare the intended `visual_style` and storyboard-required semantic assets in `CodeFolder/asset_requirements.json`. Keep only genuinely unique video assets in `AssetFolder/` and scene-only assets under the scene's `assets/` directory; register local semantic assets in the nearest `asset_manifest.json` using paths relative to that manifest's directory.
+
+Before implementing a scene, run the catalogue validator and asset preflight from `Animation_videos/`:
+
+```bash
+python3 -m _common.tools.scan_assets validate-catalog
+python3 -m _common.tools.scan_assets preflight \
+	--requirements _template/CodeFolder/asset_requirements.json \
+	--scene-root _template/CodeFolder/scenes/scene_01/assets \
+	--video-root _template/AssetFolder
+```
+
+The preflight matches semantic concept, composition role, and exact visual style. It does not substitute icons for tiles, or fall back to another style. Review any `review_required` source/license status before publication. Use `IconNode(..., required=True)` when a scene directly draws a required semantic SVG icon. Add required storyboard assets before scene implementation; mark an asset optional only when the storyboard explicitly permits omission.
+

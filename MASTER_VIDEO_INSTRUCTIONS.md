@@ -46,6 +46,9 @@ When a working rule discovered during a specific video should apply to future vi
 
 Write any channel-specific rules, tone, audience details, required source standards, and recurring production preferences below.
 
+- Reel outro: after the story edit is approved, append the existing [vertical channel logo outro](videos/beyond-the-syllabus-logo/beyond_the_syllabus_outro_vertical_final.mp4), including its audio, as a separate final export. Keep the approved edit unchanged and follow the [Reel outro finishing steps](video_pipeline/finishing/README.md#adding-the-approved-reel-outro). Do not publish without explicit approval.
+- Final-video watermark: apply `@beyondthesyllabusyt` as a translucent moving watermark after assembling the complete video. Include the four corners and centre, and review visibility and overlap with faces and captions. Adjust its size and opacity for the footage.
+- Export without stretching or upscaling; preserve the source frame rate unless a lower supported rate is intentionally selected. Keep source files intact and review the finished video and audio before publishing. See [the finishing workflow](video_pipeline/finishing/README.md).
 - Tone:
 - Target audience:
 - Typical video length:
